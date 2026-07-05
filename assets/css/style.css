@@ -1,0 +1,516 @@
+:root {
+    --primary: #C8102E;
+    --primary-dark: #A00D25;
+    --primary-light: #E81C3A;
+    --primary-faded: rgba(200, 16, 46, 0.08);
+    --accent: #FFE8EC;
+    --text: #1a1a2e;
+    --text-muted: #6c757d;
+    --bg: #f8f9fa;
+    --surface: #ffffff;
+    --border: #e9ecef;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+    --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.10);
+    --radius: 12px;
+    --radius-sm: 8px;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+/* ===== Navbar ===== */
+.navbar {
+    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%) !important;
+    box-shadow: var(--shadow);
+    padding: 0.6rem 0;
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+.navbar-brand {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.navbar-nav .nav-link {
+    font-weight: 500;
+    padding: 0.5rem 1rem !important;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s ease;
+}
+
+.navbar-nav .nav-link:hover,
+.navbar-nav .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.navbar-nav .navbar-text {
+    padding: 0.5rem 1rem;
+    line-height: 1.5;
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.65) !important;
+    margin: 0;
+}
+
+/* ===== Buttons ===== */
+.btn {
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+    padding: 0.5rem 1.25rem;
+    transition: all 0.15s ease;
+}
+
+.btn-primary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+    box-shadow: 0 4px 12px rgba(200, 16, 46, 0.3);
+}
+
+.btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.btn-lg {
+    padding: 0.7rem 2rem;
+    font-size: 1.05rem;
+}
+
+.btn-action {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85rem;
+    border-radius: 6px;
+}
+
+/* ===== Cards ===== */
+.card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s ease, transform 0.15s ease;
+    background: var(--surface);
+}
+
+.card:hover {
+    box-shadow: var(--shadow-lg);
+}
+
+.card-img-top {
+    height: 200px;
+    object-fit: cover;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background-color: var(--border);
+}
+
+.card-title {
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.card-header {
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+/* ===== Page Headings ===== */
+h2.fw-bold, h3.fw-bold, h4.fw-bold, h5.fw-bold {
+    color: var(--text) !important;
+}
+
+.text-primary {
+    color: var(--primary) !important;
+}
+
+a {
+    color: var(--primary);
+    text-decoration: none;
+}
+
+a:hover {
+    color: var(--primary-dark);
+    text-decoration: underline;
+}
+
+/* ===== Breadcrumb ===== */
+.breadcrumb {
+    background: transparent;
+    padding: 0;
+}
+
+.breadcrumb-item a {
+    color: var(--primary);
+}
+
+.breadcrumb-item.active {
+    color: var(--text-muted);
+}
+
+/* ===== Event Cards on Homepage ===== */
+.event-card .card-title {
+    font-weight: 700;
+}
+
+.event-meta {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+.event-meta i {
+    width: 20px;
+    margin-right: 6px;
+    color: var(--primary);
+}
+
+/* ===== Badges ===== */
+.badge-available {
+    background-color: #d4edda;
+    color: #155724;
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.3em 0.7em;
+    border-radius: 20px;
+}
+
+.badge-limited {
+    background-color: #fff3cd;
+    color: #856404;
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.3em 0.7em;
+    border-radius: 20px;
+}
+
+.badge-full {
+    background-color: #f8d7da;
+    color: #721c24;
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.3em 0.7em;
+    border-radius: 20px;
+}
+
+/* ===== Event Detail Page ===== */
+.event-detail-header {
+    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+    color: white;
+    border-radius: var(--radius);
+    padding: 2.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.event-detail-header h1 {
+    color: white !important;
+}
+
+.event-detail-header .event-meta,
+.event-detail-header .event-meta i {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* ===== Booking Summary Box ===== */
+.booking-summary {
+    background-color: var(--accent);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    border-left: 5px solid var(--primary);
+}
+
+.reference-code {
+    font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: 1.5px;
+}
+
+/* ===== Search Bar ===== */
+.search-bar {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+}
+
+/* ===== Admin Stat Cards ===== */
+.admin-stat-card {
+    border-radius: var(--radius);
+    padding: 1.75rem 1.25rem;
+    text-align: center;
+    border: none;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.admin-stat-card .stat-value {
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.admin-stat-card .stat-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    opacity: 0.85;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 0.25rem;
+}
+
+.stat-events {
+    background: linear-gradient(135deg, #ff6b6b 0%, var(--primary) 100%);
+    color: white;
+}
+
+.stat-bookings {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+}
+
+.stat-users {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    color: white;
+}
+
+.stat-revenue {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    color: #1a3a2a;
+}
+
+.stat-revenue .stat-label {
+    color: #2d5a3c;
+}
+
+/* ===== Quick Action Cards (Dashboard) ===== */
+.quick-action-card {
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    text-align: center;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.quick-action-card:hover {
+    border-color: var(--primary);
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+    text-decoration: none;
+    color: var(--text);
+}
+
+.quick-action-card .action-icon {
+    font-size: 2rem;
+    color: var(--primary);
+    margin-bottom: 0.5rem;
+}
+
+.quick-action-card .action-title {
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+}
+
+.quick-action-card .action-desc {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+/* ===== Tables ===== */
+.table th {
+    background-color: var(--primary);
+    color: white;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    border: none;
+}
+
+.table td {
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+}
+
+.table-hover tbody tr:hover {
+    background-color: var(--primary-faded);
+}
+
+/* ===== Forms ===== */
+.form-control,
+.form-select {
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    padding: 0.6rem 0.9rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem rgba(200, 16, 46, 0.12);
+}
+
+.form-label {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+
+/* ===== Progress Bars ===== */
+.progress-thin {
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--border);
+}
+
+.progress-bar {
+    border-radius: 3px;
+}
+
+/* ===== Profile Section Cards ===== */
+.profile-section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+}
+
+/* ===== Empty State ===== */
+.empty-state {
+    text-align: center;
+    padding: 3.5rem 1rem;
+    color: var(--text-muted);
+}
+
+.empty-state i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    color: #d0d5dd;
+}
+
+.empty-state h4, .empty-state h5 {
+    color: var(--text);
+}
+
+/* ===== Footer ===== */
+footer {
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: rgba(255, 255, 255, 0.75);
+    text-align: center;
+    padding: 1.25rem 0;
+    margin-top: 2rem;
+    font-size: 0.9rem;
+}
+
+footer p {
+    margin: 0;
+}
+
+/* ===== Alert Overrides ===== */
+.alert {
+    border-radius: var(--radius-sm);
+    border: none;
+}
+
+/* ===== Admin Navbar Sub-links ===== */
+.navbar-nav .nav-link .bi {
+    margin-right: 2px;
+}
+
+/* ===== Event Card Footer — Prevent badge overflow ===== */
+.event-card .card-body .mt-auto {
+    gap: 0.5rem;
+}
+
+.event-card .card-body .mt-auto .badge {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 55%;
+    flex-shrink: 1;
+}
+
+.event-card .card-body .mt-auto .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+    .event-detail-header {
+        padding: 1.5rem;
+    }
+
+    .admin-stat-card .stat-value {
+        font-size: 1.6rem;
+    }
+
+    .quick-action-card {
+        margin-bottom: 0.75rem;
+    }
+}
+
+/* ===== Utility ===== */
+.shadow-sm {
+    box-shadow: var(--shadow-sm) !important;
+}
+
+.rounded-lg {
+    border-radius: var(--radius);
+}

@@ -1,0 +1,14 @@
+RewriteEngine On
+
+# Redirect direct .php access to clean URL (except POST requests and admin)
+RewriteCond %{REQUEST_METHOD} !POST
+RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s([^.]+)\.php [NC]
+RewriteRule ^ %1 [R=301,L,QSA]
+
+# Internally serve .php files without extension
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^([^.]+)/?$ $1.php [L,QSA]
+
+# Handle /admin or /admin/ -> go to admin/index.php
+RewriteRule ^admin/?$ admin/index.php [L,QSA]
