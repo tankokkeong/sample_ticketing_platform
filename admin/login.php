@@ -1,11 +1,10 @@
 <?php
+require_once __DIR__ . '/../includes/session.php';
 session_start();
 if (isset($_SESSION['admin_id'])) {
     header("Location: dashboard.php");
     exit;
 }
-
-require_once __DIR__ . '/../includes/db.php';
 
 $defaultAdminCreated = false;
 $stmt = $conn->prepare("SELECT COUNT(*) FROM users WHERE role = 'admin'");

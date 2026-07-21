@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/s3_config.php';
 require_once __DIR__ . '/includes/header.php';
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
@@ -126,13 +127,14 @@ elseif ($category === 'booth') {
             <div class="row g-3 mt-2">
                 <?php foreach ($mediaItems as $media): ?>
                 <div class="col-md-4 col-6">
+                    <?php $galleryUrl = getMediaUrl($media['file_path'], false); ?>
                     <?php if ($media['file_type'] === 'image'): ?>
-                        <a href="assets/uploads/<?php echo sanitize($media['file_path']); ?>" target="_blank">
-                            <img src="assets/uploads/<?php echo sanitize($media['file_path']); ?>" class="img-fluid rounded shadow-sm" style="height: 180px; width: 100%; object-fit: cover;" alt="Event image">
+                        <a href="<?php echo $galleryUrl; ?>" target="_blank">
+                            <img src="<?php echo $galleryUrl; ?>" class="img-fluid rounded shadow-sm" style="height: 180px; width: 100%; object-fit: cover;" alt="Event image">
                         </a>
                     <?php else: ?>
                         <video controls class="w-100 rounded shadow-sm" style="height: 180px; object-fit: cover;">
-                            <source src="assets/uploads/<?php echo sanitize($media['file_path']); ?>" type="video/mp4">
+                            <source src="<?php echo $galleryUrl; ?>" type="video/mp4">
                             Your browser does not support video.
                         </video>
                     <?php endif; ?>

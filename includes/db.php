@@ -120,6 +120,13 @@ if ($tableCheck && $tableCheck->num_rows === 0) {
         FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
         INDEX idx_event_media_order (event_id, sort_order)
     ) ENGINE=InnoDB;
+
+    CREATE TABLE sessions (
+        id VARCHAR(128) PRIMARY KEY,
+        data MEDIUMTEXT NOT NULL,
+        last_access INT UNSIGNED NOT NULL,
+        INDEX idx_last_access (last_access)
+    ) ENGINE=InnoDB;
     ";
 
     // Execute multi-query

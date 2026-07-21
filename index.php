@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/s3_config.php';
 require_once __DIR__ . '/includes/header.php';
 
 $search = isset($_GET['search']) ? sanitize($_GET['search']) : '';
@@ -115,8 +116,10 @@ $stmt->close();
                     <?php 
                     // Get first image for this event
                     $firstImage = $conn->query("SELECT file_path FROM event_media WHERE event_id = {$event['id']} AND file_type='image' ORDER BY sort_order LIMIT 1")->fetch_assoc();
-                    if ($firstImage): ?>
-                        <img src="assets/uploads/<?php echo sanitize($firstImage['file_path']); ?>" class="card-img-top" alt="<?php echo sanitize($event['title']); ?>">
+                    if ($firstImage):
+                        $thumbUrl = getMediaUrl($firstImage['file_path'], false);
+                    ?>
+                        <img src="<?php echo $thumbUrl; ?>" class="card-img-top" alt="<?php echo sanitize($event['title']); ?>">
                     <?php else: ?>
                     <div class="card-img-top d-flex align-items-center justify-content-center bg-light">
                         <i class="bi <?php echo $event['category'] === 'reservation' ? 'bi-people' : ($event['category'] === 'schedule' ? 'bi-clock' : 'bi-shop'); ?> text-primary" style="font-size: 3rem;"></i>

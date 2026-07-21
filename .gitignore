@@ -1,0 +1,5 @@
+/assets/uploads/*
+/vendor/
+/includes/.env.php
+/composer.json
+/composer.lock

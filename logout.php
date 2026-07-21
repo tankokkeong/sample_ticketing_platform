@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/session.php';
 session_start();
 
 // Only clear USER session keys — leave admin session intact

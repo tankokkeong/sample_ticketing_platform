@@ -1,5 +1,6 @@
 <?php
 $isAdminPage = true;
+require_once __DIR__ . '/../includes/s3_config.php';
 require_once __DIR__ . '/../includes/header.php';
 requireAdmin();
 
@@ -39,8 +40,10 @@ if ($isEdit && isset($_GET['delete_media']) && is_numeric($_GET['delete_media'])
     $media = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if ($media) {
-        $fullPath = __DIR__ . '/../assets/uploads/' . $media['file_path'];
-        if (file_exists($fullPath)) unlink($fullPath);
+        $s3Client->deleteObject([
+            'Bucket' => S3_BUCKET,
+            'Key'    => $media['file_path'],
+        ]);
         $conn->query("DELETE FROM event_media WHERE id = $mediaId");
         $_SESSION['flash_success'] = 'Media removed.';
     }
@@ -159,9 +162,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Handle media uploads
             if (!empty($_FILES['media']['name'][0])) {
-                $uploadDir = __DIR__ . '/../assets/uploads/';
-                if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
-
                 $allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
                 $allowedVideos = ['video/mp4', 'video/webm'];
                 $maxImageSize = 5 * 1024 * 1024;
@@ -197,11 +197,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $ext = pathinfo($_FILES['media']['name'][$i], PATHINFO_EXTENSION);
                     $fileName = 'event_' . $eventId . '_' . time() . '_' . $i . '.' . $ext;
 
-                    if (move_uploaded_file($tmpName, $uploadDir . $fileName)) {
-                        $sortOrder++;
-                        $insertMedia->bind_param("issi", $eventId, $fileName, $type, $sortOrder);
-                        $insertMedia->execute();
-                    }
+                    // Upload to S3
+                    $s3Key = 'uploads/' . $fileName;
+                    $s3Client->putObject([
+                        'Bucket'      => S3_BUCKET,
+                        'Key'         => $s3Key,
+                        'SourceFile'  => $tmpName,
+                        'ContentType' => $fileType,
+                    ]);
+                    $storedPath = $s3Key;
+
+                    $sortOrder++;
+                    $insertMedia->bind_param("issi", $eventId, $storedPath, $type, $sortOrder);
+                    $insertMedia->execute();
                 }
                 $insertMedia->close();
             }
@@ -485,8 +493,9 @@ if ($isEdit) {
                     <?php foreach ($mediaItems as $media): ?>
                     <div class="col-md-3 col-6">
                         <div class="card p-2 position-relative">
+                            <?php $mediaUrl = getMediaUrl($media['file_path'], true); ?>
                             <?php if ($media['file_type'] === 'image'): ?>
-                                <img src="../assets/uploads/<?php echo sanitize($media['file_path']); ?>" class="img-fluid rounded" style="height: 120px; object-fit: cover;" alt="Event image">
+                                <img src="<?php echo $mediaUrl; ?>" class="img-fluid rounded" style="height: 120px; object-fit: cover;" alt="Event image">
                             <?php else: ?>
                                 <div class="d-flex align-items-center justify-content-center bg-dark text-white rounded" style="height: 120px;">
                                     <i class="bi bi-play-circle" style="font-size: 2rem;"></i>
