@@ -51,14 +51,21 @@ if ($isEdit && isset($_GET['delete_media']) && is_numeric($_GET['delete_media'])
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $title = sanitize($_POST['title']);
-    $description = sanitize($_POST['description']);
-    $category = sanitize($_POST['category']);
-    $startDate = !empty($_POST['start_date']) ? sanitize($_POST['start_date']) : null;
-    $endDate = !empty($_POST['end_date']) ? sanitize($_POST['end_date']) : null;
-    $venue = sanitize($_POST['venue']);
-    $price = (float)$_POST['price'];
-    $status = sanitize($_POST['status']);
+    // Guard: if POST was truncated (exceeds post_max_size), $_POST will be empty
+    if (empty($_POST)) {
+        $error = 'The submitted data was too large (exceeds server limit). Please reduce file sizes or upload fewer files and try again.';
+    } else {
+        $title = sanitize($_POST['title'] ?? '');
+        $description = sanitize($_POST['description'] ?? '');
+        $category = sanitize($_POST['category'] ?? '');
+        $startDate = !empty($_POST['start_date']) ? sanitize($_POST['start_date']) : null;
+        $endDate = !empty($_POST['end_date']) ? sanitize($_POST['end_date']) : null;
+        $venue = sanitize($_POST['venue'] ?? '');
+        $price = (float)($_POST['price'] ?? 0);
+        $status = sanitize($_POST['status'] ?? 'active');
+    }
+
+    if (!$error) {
 
     if (empty($title) || empty($category) || empty($venue)) {
         $error = 'Please fill in all required fields.';
@@ -160,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Handle media uploads
+            // Handle media uploads (outside transaction — each file succeeds or fails independently)
             if (!empty($_FILES['media']['name'][0])) {
                 $allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
                 $allowedVideos = ['video/mp4', 'video/webm'];
@@ -170,48 +177,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $mediaCount = count($_FILES['media']['name']);
                 $existingCount = $conn->query("SELECT COUNT(*) FROM event_media WHERE event_id = $eventId")->fetch_row()[0];
 
-                if (($existingCount + $mediaCount) > 10) {
-                    throw new Exception('Maximum 10 media items per event.');
-                }
-
+                $skippedFiles = [];
+                $uploadedCount = 0;
                 $sortOrder = $existingCount;
                 $insertMedia = $conn->prepare("INSERT INTO event_media (event_id, file_path, file_type, sort_order) VALUES (?, ?, ?, ?)");
 
                 for ($i = 0; $i < $mediaCount; $i++) {
-                    if ($_FILES['media']['error'][$i] !== UPLOAD_ERR_OK) continue;
+                    if ($_FILES['media']['error'][$i] !== UPLOAD_ERR_OK) {
+                        $skippedFiles[] = $_FILES['media']['name'][$i] . ' (upload error code: ' . $_FILES['media']['error'][$i] . ')';
+                        continue;
+                    }
+
+                    if (($existingCount + $uploadedCount) >= 10) {
+                        $skippedFiles[] = $_FILES['media']['name'][$i] . ' (max 10 media items)';
+                        continue;
+                    }
 
                     $tmpName = $_FILES['media']['tmp_name'][$i];
                     $fileType = $_FILES['media']['type'][$i];
                     $fileSize = $_FILES['media']['size'][$i];
 
                     if (in_array($fileType, $allowedImages)) {
-                        if ($fileSize > $maxImageSize) throw new Exception('Image "' . $_FILES['media']['name'][$i] . '" exceeds 5MB limit.');
+                        if ($fileSize > $maxImageSize) {
+                            $skippedFiles[] = $_FILES['media']['name'][$i] . ' (exceeds 5MB)';
+                            continue;
+                        }
                         $type = 'image';
                     } elseif (in_array($fileType, $allowedVideos)) {
-                        if ($fileSize > $maxVideoSize) throw new Exception('Video "' . $_FILES['media']['name'][$i] . '" exceeds 50MB limit.');
+                        if ($fileSize > $maxVideoSize) {
+                            $skippedFiles[] = $_FILES['media']['name'][$i] . ' (exceeds 50MB)';
+                            continue;
+                        }
                         $type = 'video';
                     } else {
-                        throw new Exception('Unsupported file type: ' . $_FILES['media']['name'][$i]);
+                        $skippedFiles[] = $_FILES['media']['name'][$i] . ' (unsupported type)';
+                        continue;
                     }
 
                     $ext = pathinfo($_FILES['media']['name'][$i], PATHINFO_EXTENSION);
-                    $fileName = 'event_' . $eventId . '_' . time() . '_' . $i . '.' . $ext;
+                    $fileName = 'event_' . $eventId . '_' . time() . '_' . uniqid() . '.' . $ext;
 
                     // Upload to S3
                     $s3Key = 'uploads/' . $fileName;
-                    $s3Client->putObject([
-                        'Bucket'      => S3_BUCKET,
-                        'Key'         => $s3Key,
-                        'SourceFile'  => $tmpName,
-                        'ContentType' => $fileType,
-                    ]);
-                    $storedPath = $s3Key;
+                    try {
+                        $s3Client->putObject([
+                            'Bucket'      => S3_BUCKET,
+                            'Key'         => $s3Key,
+                            'SourceFile'  => $tmpName,
+                            'ContentType' => $fileType,
+                        ]);
+                        $storedPath = $s3Key;
 
-                    $sortOrder++;
-                    $insertMedia->bind_param("issi", $eventId, $storedPath, $type, $sortOrder);
-                    $insertMedia->execute();
+                        $sortOrder++;
+                        $insertMedia->bind_param("issi", $eventId, $storedPath, $type, $sortOrder);
+                        $insertMedia->execute();
+                        $uploadedCount++;
+                    } catch (Exception $s3Ex) {
+                        $skippedFiles[] = $_FILES['media']['name'][$i] . ' (S3 upload failed)';
+                    }
                 }
                 $insertMedia->close();
+
+                if (!empty($skippedFiles)) {
+                    $skipMsg = 'Some files were skipped: ' . implode('; ', $skippedFiles);
+                    if ($error) {
+                        $error .= ' | ' . $skipMsg;
+                    } else {
+                        $error = $skipMsg;
+                    }
+                }
             }
 
             $conn->commit();
@@ -222,6 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = $e->getMessage();
         }
     }
+    } // end if (!$error)
 }
 
 // Fetch existing data for edit
@@ -229,6 +264,16 @@ $reservationConfig = null;
 $timeSlots = [];
 $booths = [];
 $mediaItems = [];
+
+// Initialize slot date (sticky from POST, then GET, then today)
+$selectedSlotDate = date('Y-m-d');
+if (isset($_POST['slot_date'])) {
+    $selectedSlotDate = sanitize($_POST['slot_date']);
+} elseif (isset($_GET['slot_date'])) {
+    $selectedSlotDate = sanitize($_GET['slot_date']);
+} elseif ($isEdit && $event['category'] === 'schedule' && $event['start_date']) {
+    $selectedSlotDate = date('Y-m-d', strtotime($event['start_date']));
+}
 
 if ($isEdit) {
     if ($event['category'] === 'reservation') {
@@ -239,7 +284,6 @@ if ($isEdit) {
         $stmt->close();
     }
     if ($event['category'] === 'schedule') {
-        $selectedSlotDate = isset($_GET['slot_date']) ? sanitize($_GET['slot_date']) : date('Y-m-d');
         $stmt = $conn->prepare("SELECT * FROM time_slots WHERE event_id = ? AND DATE(start_time) = ? ORDER BY id");
         $stmt->bind_param("is", $eventId, $selectedSlotDate);
         $stmt->execute();
@@ -367,22 +411,40 @@ if ($isEdit) {
                         <div class="col-md-3">
                             <label for="start_time" class="form-label">Start Time <span class="text-danger">*</span></label>
                             <input type="time" name="start_time" id="start_time" class="form-control" <?php echo $hasBookings ? 'disabled' : ''; ?>
-                                   value="<?php echo isset($_POST['start_time']) ? sanitize($_POST['start_time']) : '08:00'; ?>">
+                                   value="<?php
+                                   if (isset($_POST['start_time'])) echo sanitize($_POST['start_time']);
+                                   elseif ($isEdit && !empty($timeSlots)) echo date('H:i', strtotime($timeSlots[0]['start_time']));
+                                   else echo '08:00';
+                                   ?>">
                         </div>
                         <div class="col-md-3">
                             <label for="end_time" class="form-label">End Time <span class="text-danger">*</span></label>
                             <input type="time" name="end_time" id="end_time" class="form-control" <?php echo $hasBookings ? 'disabled' : ''; ?>
-                                   value="<?php echo isset($_POST['end_time']) ? sanitize($_POST['end_time']) : '20:00'; ?>">
+                                   value="<?php
+                                   if (isset($_POST['end_time'])) echo sanitize($_POST['end_time']);
+                                   elseif ($isEdit && !empty($timeSlots)) echo date('H:i', strtotime($timeSlots[count($timeSlots)-1]['end_time']));
+                                   else echo '20:00';
+                                   ?>">
                         </div>
                         <div class="col-md-3">
                             <label for="slot_duration" class="form-label">Duration (min) <span class="text-danger">*</span></label>
                             <input type="number" name="slot_duration" id="slot_duration" class="form-control" min="15" step="15" <?php echo $hasBookings ? 'disabled' : ''; ?>
-                                   value="<?php echo isset($_POST['slot_duration']) ? sanitize($_POST['slot_duration']) : '60'; ?>">
+                                   value="<?php
+                                   if (isset($_POST['slot_duration'])) echo sanitize($_POST['slot_duration']);
+                                   elseif ($isEdit && !empty($timeSlots) && count($timeSlots) > 1) {
+                                       $diff = strtotime($timeSlots[1]['start_time']) - strtotime($timeSlots[0]['start_time']);
+                                       echo $diff / 60;
+                                   } else echo '60';
+                                   ?>">
                         </div>
                         <div class="col-md-3">
                             <label for="max_per_slot" class="form-label">Max/Slot <span class="text-danger">*</span></label>
                             <input type="number" name="max_per_slot" id="max_per_slot" class="form-control" min="1" <?php echo $hasBookings ? 'disabled' : ''; ?>
-                                   value="<?php echo isset($_POST['max_per_slot']) ? sanitize($_POST['max_per_slot']) : '20'; ?>">
+                                   value="<?php
+                                   if (isset($_POST['max_per_slot'])) echo sanitize($_POST['max_per_slot']);
+                                   elseif ($isEdit && !empty($timeSlots)) echo $timeSlots[0]['max_capacity'];
+                                   else echo '20';
+                                   ?>">
                         </div>
                     </div>
                     <?php if ($hasBookings): ?>
@@ -394,11 +456,12 @@ if ($isEdit) {
                             <h6 class="mb-0">Existing Time Slots</h6>
                             <div class="d-flex gap-2 align-items-center">
                                 <label class="form-label mb-0 small">Date:</label>
-                                <input type="date" class="form-control form-control-sm" style="max-width: 180px;"
+                                <input type="date" class="form-control form-control-sm" style="max-width: 180px;" id="slotDatePicker"
                                        value="<?php echo $selectedSlotDate; ?>"
                                        min="<?php echo $event['start_date'] ? date('Y-m-d', strtotime($event['start_date'])) : ''; ?>"
                                        max="<?php echo $event['end_date'] ? date('Y-m-d', strtotime($event['end_date'])) : ''; ?>"
                                        onchange="window.location.href='?id=<?php echo $eventId; ?>&slot_date=' + this.value;">
+                                <input type="hidden" name="slot_date" value="<?php echo $selectedSlotDate; ?>">
                             </div>
                         </div>
                         <?php if (!empty($timeSlots)): ?>
@@ -486,6 +549,8 @@ if ($isEdit) {
                     <input type="file" name="media[]" id="media" class="form-control" accept="image/*,video/*" multiple>
                     <small class="text-muted">Images: JPG/PNG/WebP/GIF (max 5MB each). Videos: MP4/WebM (max 50MB each). Max 10 items total.</small>
                 </div>
+                <!-- File preview container -->
+                <div class="row g-3 mt-2" id="mediaPreviewContainer"></div>
 
                 <?php if (!empty($mediaItems)): ?>
                 <h6 class="mt-3">Current Media (<?php echo count($mediaItems); ?> items)</h6>
@@ -524,6 +589,19 @@ if ($isEdit) {
     </div>
 </div>
 
+<?php
+// Build sticky booth data for JS (on validation failure)
+$stickyBooths = [];
+if (isset($_POST['booth_numbers']) && isset($_POST['booth_prices'])) {
+    for ($bi = 0; $bi < count($_POST['booth_numbers']); $bi++) {
+        $stickyBooths[] = [
+            'number' => sanitize($_POST['booth_numbers'][$bi]),
+            'price'  => (float)($_POST['booth_prices'][$bi] ?? 0),
+        ];
+    }
+}
+$stickyBoothsJson = json_encode($stickyBooths);
+?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const categorySelect = document.getElementById('category');
@@ -540,7 +618,6 @@ document.addEventListener('DOMContentLoaded', function() {
         else if (val === 'booth') { document.getElementById('boothConfig').style.display = ''; configSection.style.display = ''; }
         else { configSection.style.display = 'none'; }
 
-        // Hide event-level price for booth (pricing is per-booth)
         if (eventPriceField) {
             eventPriceField.style.display = (val === 'booth') ? 'none' : '';
         }
@@ -551,7 +628,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (categorySelect && !categorySelect.disabled) categorySelect.addEventListener('change', showConfig);
     showConfig();
 
-    // Booth generator JS
+    // ============ Booth Generator ============
     const generateBtn = document.getElementById('generateBoothsBtn');
     const standardizeCheck = document.getElementById('standardizePrice');
     const standardPriceInput = document.getElementById('standardPrice');
@@ -560,29 +637,40 @@ document.addEventListener('DOMContentLoaded', function() {
     const boothPreviewTable = document.getElementById('boothPreviewTable');
     const boothTableBody = document.getElementById('boothTableBody');
 
+    function renderBoothRow(boothNum, price) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${boothNum}</td>
+            <td><input type="number" name="booth_prices[]" class="form-control form-control-sm booth-price" step="0.01" min="0" value="${parseFloat(price).toFixed(2)}" style="max-width:120px;"></td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger btn-action remove-booth"><i class="bi bi-trash"></i></button></td>`;
+        row.innerHTML += `<input type="hidden" name="booth_numbers[]" value="${boothNum}">`;
+        return row;
+    }
+
+    // Rebuild sticky booth table from previous submission
+    <?php if (!empty($stickyBooths)): ?>
+    (function() {
+        const data = <?php echo $stickyBoothsJson; ?>;
+        boothTableBody.innerHTML = '';
+        data.forEach(b => boothTableBody.appendChild(renderBoothRow(b.number, b.price)));
+        boothPreviewTable.style.display = '';
+    })();
+    <?php endif; ?>
+
     if (generateBtn) {
         generateBtn.addEventListener('click', function() {
             const num = parseInt(numBoothsInput.value) || 0;
             const prefix = prefixInput.value.trim() || 'A';
             const stdPrice = parseFloat(standardPriceInput.value) || 0;
-
             if (num < 1) { alert('Please enter a valid number of booths.'); return; }
             if (!confirm('Generate ' + num + ' booths? Existing booth list will be replaced.')) return;
 
             boothTableBody.innerHTML = '';
             for (let i = 1; i <= num; i++) {
-                const boothNum = prefix + i;
-                const row = document.createElement('tr');
-                row.innerHTML = `<td>${boothNum}</td>
-                    <td><input type="number" name="booth_prices[]" class="form-control form-control-sm booth-price" step="0.01" min="0" value="${stdPrice.toFixed(2)}" style="max-width:120px;"></td>
-                    <td><button type="button" class="btn btn-sm btn-outline-danger btn-action remove-booth"><i class="bi bi-trash"></i></button></td>`;
-                row.innerHTML += `<input type="hidden" name="booth_numbers[]" value="${boothNum}">`;
-                boothTableBody.appendChild(row);
+                boothTableBody.appendChild(renderBoothRow(prefix + i, stdPrice));
             }
             boothPreviewTable.style.display = '';
         });
 
-        // Standardize price live sync
         if (standardizeCheck && standardPriceInput) {
             standardizeCheck.addEventListener('change', function() {
                 if (this.checked) {
@@ -598,11 +686,102 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
-        // Delegate remove booth button
-        boothTableBody && boothTableBody.addEventListener('click', function(e) {
+        boothTableBody.addEventListener('click', function(e) {
             if (e.target.closest('.remove-booth')) {
                 e.target.closest('tr').remove();
                 if (boothTableBody.rows.length === 0) boothPreviewTable.style.display = 'none';
+            }
+        });
+    }
+
+    // ============ File Upload Preview ============
+    const mediaInput = document.getElementById('media');
+    const previewContainer = document.getElementById('mediaPreviewContainer');
+    let selectedFiles = new DataTransfer();
+
+    function renderPreview(file, index) {
+        const col = document.createElement('div');
+        col.className = 'col-md-3 col-6';
+        col.dataset.index = index;
+
+        let previewHtml = '';
+        if (file.type.startsWith('image/')) {
+            const url = URL.createObjectURL(file);
+            previewHtml = `<img src="${url}" class="img-fluid rounded" style="height:120px;width:100%;object-fit:cover;" alt="${file.name}">`;
+        } else if (file.type.startsWith('video/')) {
+            const url = URL.createObjectURL(file);
+            previewHtml = `<video class="w-100 rounded" style="height:120px;object-fit:cover;" muted><source src="${url}" type="${file.type}"></video>`;
+        } else {
+            previewHtml = `<div class="d-flex align-items-center justify-content-center bg-secondary text-white rounded" style="height:120px;"><i class="bi bi-file-earmark" style="font-size:2rem;"></i></div>`;
+        }
+
+        col.innerHTML = `<div class="card p-2 position-relative">
+            ${previewHtml}
+            <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 remove-file" data-index="${index}" title="Remove"><i class="bi bi-x"></i></button>
+            <small class="text-truncate d-block mt-1 text-muted">${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)</small>
+        </div>`;
+        return col;
+    }
+
+    function updateFileInput() {
+        selectedFiles = new DataTransfer();
+        const currentFiles = Array.from(previewContainer.querySelectorAll('.card')).map((card, i) => {
+            const idx = parseInt(card.querySelector('.remove-file').dataset.index);
+            return Array.from(mediaInput.files).find((f, fi) => fi === idx);
+        }).filter(f => f !== undefined);
+        currentFiles.forEach(f => selectedFiles.items.add(f));
+        mediaInput.files = selectedFiles.files;
+    }
+
+    if (mediaInput && previewContainer) {
+        mediaInput.addEventListener('change', function() {
+            const maxImage = 5 * 1024 * 1024;  // 5MB
+            const maxVideo = 50 * 1024 * 1024; // 50MB
+            let tooLarge = [];
+
+            const validFiles = Array.from(mediaInput.files).filter(file => {
+                if (file.type.startsWith('image/') && file.size > maxImage) {
+                    tooLarge.push(file.name + ' (image max 5MB)');
+                    return false;
+                }
+                if (file.type.startsWith('video/') && file.size > maxVideo) {
+                    tooLarge.push(file.name + ' (video max 50MB)');
+                    return false;
+                }
+                return true;
+            });
+
+            if (tooLarge.length > 0) {
+                alert('The following files exceed size limits and were skipped:\n' + tooLarge.join('\n'));
+            }
+
+            // Rebuild DataTransfer with only valid files
+            const dt = new DataTransfer();
+            validFiles.forEach(f => dt.items.add(f));
+            mediaInput.files = dt.files;
+
+            // Render previews for valid files only
+            previewContainer.innerHTML = '';
+            validFiles.forEach((file, idx) => {
+                previewContainer.appendChild(renderPreview(file, idx));
+            });
+        });
+
+        previewContainer.addEventListener('click', function(e) {
+            const removeBtn = e.target.closest('.remove-file');
+            if (removeBtn) {
+                const idx = parseInt(removeBtn.dataset.index);
+                const allFiles = Array.from(mediaInput.files);
+                allFiles.splice(idx, 1);
+                
+                // Rebuild DataTransfer
+                const dt = new DataTransfer();
+                allFiles.forEach(f => dt.items.add(f));
+                mediaInput.files = dt.files;
+
+                // Re-render previews
+                previewContainer.innerHTML = '';
+                allFiles.forEach((file, i) => previewContainer.appendChild(renderPreview(file, i)));
             }
         });
     }

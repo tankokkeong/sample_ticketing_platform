@@ -101,7 +101,15 @@ $totalBooths = $conn->query("SELECT COUNT(*) FROM booths WHERE status = 'booked'
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if ($event['price'] > 0): ?>
+                                    <?php if ($event['category'] === 'booth'): 
+                                        $priceRange = $conn->query("SELECT MIN(price) as min_p, MAX(price) as max_p FROM booths WHERE event_id = {$event['id']}")->fetch_assoc();
+                                        $minP = $priceRange['min_p'] ?? 0;
+                                        $maxP = $priceRange['max_p'] ?? 0;
+                                        if ($minP == 0 && $maxP == 0): ?>Free
+                                        <?php elseif ($minP == $maxP): ?>RM <?php echo number_format($minP, 2); ?>
+                                        <?php else: ?>RM <?php echo number_format($minP, 2); ?> – RM <?php echo number_format($maxP, 2); ?>
+                                        <?php endif;
+                                    elseif ($event['price'] > 0): ?>
                                         RM <?php echo number_format($event['price'], 2); ?>
                                     <?php else: ?>
                                         Free

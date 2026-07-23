@@ -1,8 +1,8 @@
 <?php
-define('DB_HOST', 'localhost');
+define('DB_HOST', 'database-1.cgpul9avgdqf.us-east-1.rds.amazonaws.com');
 define('DB_PORT', '3306');
-define('DB_USER', 'root');
-define('DB_PASS', 'admin');
+define('DB_USER', 'admin');
+define('DB_PASS', 'Admin12345');
 define('DB_NAME', 'ccb_assignment_db');
 
 // Attempt connection
